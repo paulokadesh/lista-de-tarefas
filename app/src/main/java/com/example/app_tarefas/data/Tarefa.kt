@@ -1,0 +1,16 @@
+package com.example.app_tarefas.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "tarefas")
+data class Tarefa(
+    @PrimaryKey(autoGenerate = true)
+    val id: Int = 0,
+    val titulo: String,
+    val solicitante: String = "",
+    val concluida: Boolean = false,
+    val dataCriacao: Long = System.currentTimeMillis(),
+    val prazoConclusao: Long? = null,
+    val dataConclusao: Long? = null
+)
