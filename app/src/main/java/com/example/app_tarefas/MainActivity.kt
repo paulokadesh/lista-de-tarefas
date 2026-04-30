@@ -49,7 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.app_tarefas.data.Tarefa
+import com.example.app_tarefas.data.ChecklistItem
 import com.example.app_tarefas.ui.theme.App_tarefasTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,6 +96,7 @@ fun TelaTarefas(viewModel: TarefaViewModel, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var exportDialogOpen by remember { mutableStateOf(false) }
     var tarefaEmEdicao by remember { mutableStateOf<Tarefa?>(null) }
+    var tarefaChecklistAberto by remember { mutableStateOf<Tarefa?>(null) }
 
     val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -270,6 +273,7 @@ fun TelaTarefas(viewModel: TarefaViewModel, modifier: Modifier = Modifier) {
                         todayStart = todayStart,
                         onToggleConclusao = { marcado -> viewModel.atualizarConclusao(tarefa, marcado) },
                         onEdit = { tarefaEmEdicao = tarefa },
+                        onChecklist = { tarefaChecklistAberto = tarefa },
                         onDelete = { viewModel.deletarTarefa(tarefa) }
                     )
                 }
@@ -284,6 +288,14 @@ fun TelaTarefas(viewModel: TarefaViewModel, modifier: Modifier = Modifier) {
                         viewModel.editarTarefa(tarefa, titulo, solicitante, prazo)
                         tarefaEmEdicao = null
                     }
+                )
+            }
+
+            tarefaChecklistAberto?.let { tarefa ->
+                ChecklistDialog(
+                    tarefa = tarefa,
+                    viewModel = viewModel,
+                    onDismiss = { tarefaChecklistAberto = null }
                 )
             }
 
@@ -581,6 +593,7 @@ private fun TarefaCard(
     todayStart: Long,
     onToggleConclusao: (Boolean) -> Unit,
     onEdit: () -> Unit,
+    onChecklist: () -> Unit,
     onDelete: () -> Unit
 ) {
     val diasAtraso = tarefa.prazoConclusao?.let { prazo ->
@@ -640,6 +653,9 @@ private fun TarefaCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
+                TextButton(onClick = onChecklist) {
+                    Text("Checklist")
+                }
                 TextButton(onClick = onEdit) {
                     Text("Editar")
                 }
@@ -648,6 +664,83 @@ private fun TarefaCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChecklistDialog(
+    tarefa: Tarefa,
+    viewModel: TarefaViewModel,
+    onDismiss: () -> Unit
+) {
+    val itens by viewModel.checklistDaTarefa(tarefa.id).observeAsState(emptyList())
+    var novoItem by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+        title = { Text("Checklist — ${tarefa.titulo}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = novoItem,
+                        onValueChange = { novoItem = it },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Novo item") }
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.adicionarChecklistItem(tarefa, novoItem)
+                            novoItem = ""
+                        }
+                    ) { Text("Adicionar") }
+                }
+
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(itens, key = { it.id }) { item ->
+                        ChecklistRow(
+                            item = item,
+                            onToggle = { marcado -> viewModel.atualizarChecklistConcluido(item, marcado) },
+                            onDelete = { viewModel.deletarChecklistItem(item) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Fechar") }
+        }
+    )
+}
+
+@Composable
+private fun ChecklistRow(
+    item: ChecklistItem,
+    onToggle: (Boolean) -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = item.concluido, onCheckedChange = onToggle)
+            Text(text = item.texto)
+        }
+        TextButton(onClick = onDelete) { Text("Excluir") }
     }
 }
 

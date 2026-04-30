@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.switchMap
 import androidx.lifecycle.viewModelScope
 import com.example.app_tarefas.data.AppDatabase
+import com.example.app_tarefas.data.ChecklistItem
 import com.example.app_tarefas.data.Tarefa
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ enum class FiltroStatus {
 
 class TarefaViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = AppDatabase.getDatabase(application).tarefaDao()
+    private val checklistDao = AppDatabase.getDatabase(application).checklistDao()
     private val ordenacao = MutableLiveData(Ordenacao.EMISSAO)
 
     val tarefas: LiveData<List<Tarefa>> = ordenacao.switchMap { tipo ->
@@ -100,6 +102,34 @@ class TarefaViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun importarTarefas(tarefas: List<Tarefa>) {
         withContext(Dispatchers.IO) {
             dao.inserirTodas(tarefas)
+        }
+    }
+
+    fun checklistDaTarefa(tarefaId: Int) = checklistDao.listarPorTarefa(tarefaId)
+
+    fun adicionarChecklistItem(tarefa: Tarefa, texto: String) {
+        val t = texto.trim()
+        if (t.isBlank()) return
+
+        viewModelScope.launch {
+            checklistDao.inserir(
+                ChecklistItem(
+                    tarefaId = tarefa.id,
+                    texto = t
+                )
+            )
+        }
+    }
+
+    fun atualizarChecklistConcluido(item: ChecklistItem, concluido: Boolean) {
+        viewModelScope.launch {
+            checklistDao.atualizarConcluido(item.id, concluido)
+        }
+    }
+
+    fun deletarChecklistItem(item: ChecklistItem) {
+        viewModelScope.launch {
+            checklistDao.deletarPorId(item.id)
         }
     }
 }
